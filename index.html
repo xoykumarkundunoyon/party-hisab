@@ -120,7 +120,8 @@ form{display:grid;gap:8px}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1
 <div id="msg" hidden></div>
 
 <script>
-const URL_='https://pplrofgjypzzspvjqxvw.supabase.co';
+// on Vercel the request goes through vercel.json, so the phone never calls supabase.co itself
+const URL_=location.hostname.endsWith('.vercel.app')?'':'https://pplrofgjypzzspvjqxvw.supabase.co';
 const KEY='sb_publishable_SThgGJNIKozKYe2BDdByZg_bwaOhAbT'; // public key; data is protected by the party code
 const $=id=>document.getElementById(id);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
