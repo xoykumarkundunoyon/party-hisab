@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>৩১ রাতের পার্টি হিসাব</title>
+<style>
+:root{--bg:#0f1224;--card:#191d36;--line:#2c3157;--text:#eef0ff;--mute:#9aa0c8;--acc:#ffb347;--good:#4ade80;--bad:#fb7185}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,"Noto Sans Bengali",sans-serif}
+main{max-width:980px;margin:auto;padding:16px;display:grid;gap:14px}
+h1{margin:4px 0 0;font-size:22px}h2{margin:0 0 10px;font-size:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+.two{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.stats section b{display:block;font-size:22px;color:var(--acc);overflow-wrap:anywhere}
+.mute{color:var(--mute);font-size:13px}.good{color:var(--good)}.bad{color:var(--bad)}
+input,select,button{font:inherit;color:var(--text);background:#10132a;border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-width:0;max-width:100%}
+button{cursor:pointer}button.primary{background:var(--acc);border-color:var(--acc);color:#1b1200;font-weight:700}
+button.small{padding:3px 9px;font-size:13px}
+form{display:grid;gap:8px}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 130px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{border:1px solid var(--line);border-radius:20px;padding:4px 10px}
+.item{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}.item>div{min-width:0;overflow-wrap:anywhere}.right{text-align:right;flex:none}
+.bar{height:8px;border-radius:5px;background:#10132a;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.done{text-decoration:line-through;color:var(--mute)}
+#msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--acc);color:#1b1200;padding:8px 16px;border-radius:20px;font-weight:600;max-width:92%}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>🦆 ৩১ রাতের পার্টি হিসাব</h1>
+  <div class="mute">ভাত · ভর্তা · হাঁস · ড্রিঙ্কস — কে কত দিল, সব এক জায়গায়</div>
+</header>
+
+<section id="gate" hidden>
+  <h2>পার্টি কোড দিন</h2>
+  <form id="gateForm" class="row"><input id="codeIn" placeholder="কোড" autocomplete="off" required><button class="primary">ঢুকুন</button></form>
+</section>
+
+<div id="app" hidden style="display:grid;gap:14px">
+  <div class="stats">
+    <section><span class="mute">মোট বাজার খরচ</span><b id="sTotal"></b></section>
+    <section><span class="mute">সদস্য</span><b id="sCount"></b></section>
+    <section><span class="mute">গড়ে জনপ্রতি</span><b id="sAvg"></b></section>
+    <section><span class="mute">কেনা আইটেম</span><b id="sItems"></b></section>
+  </div>
+
+  <section>
+    <h2>আমার ড্যাশবোর্ড</h2>
+    <select id="me" aria-label="আপনার নাম"></select>
+    <div id="mine"></div>
+  </section>
+
+  <div class="two">
+    <section>
+      <h2 id="formTitle">খরচ যোগ করুন</h2>
+      <form id="entryForm">
+        <div class="row">
+          <select id="kind" aria-label="ধরন"><option value="expense">বাজার / খরচ</option><option value="transfer">কাউকে টাকা দিলাম</option></select>
+          <select id="payer" aria-label="কে টাকা দিল" required></select>
+        </div>
+        <div class="row">
+          <input id="title" placeholder="কী কিনলেন? যেমন: হাঁস ৩টা" maxlength="100">
+          <select id="category" aria-label="ক্যাটাগরি"><option>ভাত/চাল</option><option>হাঁস/মাংস</option><option>ভর্তা</option><option>ড্রিঙ্কস</option><option>মসলা/তেল</option><option>অন্যান্য</option></select>
+          <select id="receiver" aria-label="কাকে দিলেন" hidden></select>
+        </div>
+        <input id="amount" type="number" inputmode="decimal" min="1" step="0.01" placeholder="টাকার পরিমাণ" required>
+        <div id="splitBox"><div class="mute">এই খরচ কারা ভাগ করবে? (যে ড্রিঙ্কস নেবে না, তার টিক তুলে দিন)</div><div id="split" class="chips"></div></div>
+        <div class="row"><button class="primary" id="saveBtn">সেভ করুন</button><button type="button" id="cancel" hidden>বাতিল</button></div>
+      </form>
+    </section>
+
+    <section>
+      <h2>সদস্য</h2>
+      <form id="memberForm" class="row"><input id="memberName" placeholder="নতুন সদস্যের নাম" maxlength="40" required><button class="primary">যোগ করুন</button></form>
+      <div id="people"></div>
+    </section>
+  </div>
+
+  <div class="two">
+    <section><h2>কে কাকে কত দেবে</h2><div id="settle"></div></section>
+    <section><h2>কোন খাতে কত</h2><div id="cats"></div></section>
+  </div>
+
+  <section>
+    <h2>সব কেনাকাটা ও লেনদেন</h2>
+    <div id="entries"></div>
+    <p><button type="button" id="csv" class="small">CSV ডাউনলোড</button></p>
+  </section>
+
+  <section>
+    <h2>বাজারের ফর্দ — কে কী আনবে</h2>
+    <form id="todoForm" class="row"><input id="todoTitle" placeholder="আরেকটা জিনিস" maxlength="80" required><button>ফর্দে যোগ</button></form>
+    <div id="todos"></div>
+  </section>
+</div>
+</main>
+<div id="msg" hidden></div>
+
+<script>
+const URL_='https://pplrofgjypzzspvjqxvw.supabase.co';
+const KEY='sb_publishable_SThgGJNIKozKYe2BDdByZg_bwaOhAbT'; // public key; data is protected by the party code
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const hashCode=new URLSearchParams(location.hash.slice(1)).get('code');
+let code=hashCode||store.get('party_code')||'', S={members:[],entries:[],todos:[]}, editing=null, last='';
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tk=p=>'৳'+(p/100).toLocaleString('bn-BD',{maximumFractionDigits:2});
+const name=id=>S.members.find(m=>m.id===id)?.name||'?';
+const paisa=e=>Math.round(e.amount*100);
+function toast(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('msg').hidden=true,3000)}
+
+async function rpc(fn,args={}){
+  const r=await fetch(`${URL_}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({p_code:code,...args})});
+  const text=await r.text(), data=text?JSON.parse(text):null;
+  if(!r.ok) throw new Error(data?.message||'ERROR');
+  return data;
+}
+const errors={BAD_CODE:'কোড ঠিক নয়',MEMBER_IN_USE:'এই নামে হিসাব আছে, তাই মোছা যাবে না',NOT_FOUND:'এন্ট্রিটা আর নেই'};
+function fail(e){toast(errors[e.message]||(e.message.includes('members_name_key')?'এই নাম আগেই আছে':'সেভ/লোড হয়নি, আবার চেষ্টা করুন'))}
+
+async function load(){
+  if(!code) return showGate();
+  try{
+    const d=await rpc('get_state');
+    store.set('party_code',code);
+    $('gate').hidden=true;$('app').hidden=false;
+    const j=JSON.stringify(d);
+    if(j!==last){last=j;S=d;render()}
+  }catch(e){if(e.message==='BAD_CODE'){showGate();if(code)fail(e)}else fail(e)}
+}
+function showGate(){$('gate').hidden=false;$('app').hidden=true}
+async function act(fn,args){try{await rpc(fn,args);await load();return true}catch(e){fail(e);return false}}
+
+// all money in integer paisa; leftover paisa goes to the first people in the split
+function calc(){
+  const t={};S.members.forEach(m=>t[m.id]={paid:0,share:0,sent:0,got:0,bal:0});
+  S.entries.forEach(e=>{
+    const a=paisa(e), ids=[...e.split].sort(), base=Math.floor(a/ids.length), extra=a-base*ids.length;
+    if(e.kind==='transfer'){t[e.payer].sent+=a;t[ids[0]].got+=a}
+    else{t[e.payer].paid+=a;ids.forEach((id,i)=>t[id].share+=base+(i<extra?1:0))}
+  });
+  Object.values(t).forEach(x=>x.bal=x.paid-x.share+x.sent-x.got);
+  return t;
+}
+function settlements(t){
+  const owe=[],get=[],out=[];
+  for(const [id,x] of Object.entries(t)){if(x.bal<0)owe.push([id,-x.bal]);if(x.bal>0)get.push([id,x.bal])}
+  owe.sort((a,b)=>b[1]-a[1]);get.sort((a,b)=>b[1]-a[1]);
+  let i=0,j=0;
+  while(i<owe.length&&j<get.length){
+    const a=Math.min(owe[i][1],get[j][1]);out.push({from:owe[i][0],to:get[j][0],amt:a});
+    owe[i][1]-=a;get[j][1]-=a;if(!owe[i][1])i++;if(!get[j][1])j++;
+  }
+  return out;
+}
+const balText=b=>b>0?`<span class="good">পাবে ${tk(b)}</span>`:b<0?`<span class="bad">দেবে ${tk(-b)}</span>`:'<span class="mute">হিসাব সমান</span>';
+const empty=t=>`<div class="mute">${t}</div>`;
+
+function options(el,first){
+  const v=el.value;
+  el.innerHTML=`<option value="">${first}</option>`+S.members.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('');
+  el.value=S.members.some(m=>m.id===v)?v:'';
+}
+function splitChips(selected){
+  const boxes=[...$('split').querySelectorAll('input')];
+  const off=new Set(boxes.filter(b=>!b.checked).map(b=>b.value));
+  $('split').innerHTML=S.members.map(m=>`<label><input type="checkbox" value="${m.id}" ${(selected?selected.includes(m.id):!off.has(m.id))?'checked':''}> ${esc(m.name)}</label>`).join('');
+}
+function render(){
+  const t=calc(), ex=S.entries.filter(e=>e.kind==='expense'), total=ex.reduce((s,e)=>s+paisa(e),0), n=S.members.length;
+  $('sTotal').textContent=tk(total);$('sCount').textContent=n.toLocaleString('bn-BD');
+  $('sAvg').textContent=tk(n?Math.round(total/n):0);$('sItems').textContent=ex.length.toLocaleString('bn-BD');
+  options($('payer'),'কে টাকা দিল?');options($('receiver'),'কাকে দিলেন?');
+  const saved=$('me').value||store.get('party_me');
+  options($('me'),'আপনার নাম বেছে নিন');
+  if(S.members.some(m=>m.id===saved)){$('me').value=saved;if(!$('payer').value&&!editing)$('payer').value=saved}
+  splitChips();renderMine(t);
+
+  $('people').innerHTML=S.members.map(m=>`<div class="item"><div><b>${esc(m.name)}</b><div class="mute">খরচ করেছে ${tk(t[m.id].paid)} · ভাগে পড়ে ${tk(t[m.id].share)}</div></div><div class="right">${balText(t[m.id].bal)}<br><button class="small" data-act="rmMember" data-id="${m.id}">মুছুন</button></div></div>`).join('')||empty('আগে সবার নাম যোগ করুন।');
+  const st=settlements(t);
+  $('settle').innerHTML=st.map(s=>`<div class="item"><div>${esc(name(s.from))} → ${esc(name(s.to))}</div><b class="right">${tk(s.amt)}</b></div>`).join('')||empty('এখন কারও কাছে কারও পাওনা নেই।');
+  const c={};ex.forEach(e=>c[e.category]=(c[e.category]||0)+paisa(e));
+  $('cats').innerHTML=Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="item" style="display:block"><div style="display:flex;justify-content:space-between"><span>${esc(k)}</span><b>${tk(v)}</b></div><div class="bar"><i style="width:${v/total*100}%"></i></div></div>`).join('')||empty('এখনো কোনো খরচ নেই।');
+
+  $('entries').innerHTML=S.entries.map(e=>{
+    const tr=e.kind==='transfer';
+    const head=tr?`${esc(name(e.payer))} → ${esc(name(e.split[0]))} (টাকা দেওয়া)`:esc(e.title);
+    const sub=tr?'':`${esc(name(e.payer))} কিনেছে · ${esc(e.category)} · ${e.split.length===n?'সবাই ভাগ করবে':'ভাগ: '+e.split.map(i=>esc(name(i))).join(', ')} · `;
+    return `<div class="item"><div><b>${head}</b><div class="mute">${sub}${new Date(e.created_at).toLocaleDateString('bn-BD',{day:'numeric',month:'short'})}</div></div><div class="right"><b>${tk(paisa(e))}</b><br><button class="small" data-act="edit" data-id="${e.id}">এডিট</button> <button class="small" data-act="del" data-id="${e.id}">মুছুন</button></div></div>`}).join('')||empty('প্রথম খরচটা যোগ করুন।');
+
+  $('todos').innerHTML=S.todos.map(d=>`<div class="item"><label><input type="checkbox" data-todo="${d.id}" ${d.done?'checked':''}> <span class="${d.done?'done':''}">${esc(d.title)}</span></label><div class="right"><select data-assign="${d.id}" aria-label="কে আনবে" style="width:130px"><option value="">কে আনবে?</option>${S.members.map(m=>`<option value="${m.id}" ${m.id===d.assignee?'selected':''}>${esc(m.name)}</option>`).join('')}</select> <button class="small" data-act="rmTodo" data-id="${d.id}" aria-label="মুছুন">✕</button></div></div>`).join('');
+}
+function renderMine(t){
+  const id=$('me').value, x=t[id];
+  if(!x){$('mine').innerHTML=empty('নাম বাছলে আপনার খরচ, ভাগ আর দেনা-পাওনা এখানে দেখাবে।');return}
+  const todo=S.todos.filter(d=>d.assignee===id&&!d.done).map(d=>esc(d.title));
+  const pay=settlements(t).filter(s=>s.from===id||s.to===id).map(s=>s.from===id?`${esc(name(s.to))}-কে দিন ${tk(s.amt)}`:`${esc(name(s.from))}-এর কাছে পাবেন ${tk(s.amt)}`);
+  $('mine').innerHTML=`<p>আপনি খরচ করেছেন <b>${tk(x.paid)}</b> · আপনার ভাগ <b>${tk(x.share)}</b> · টাকা দিয়েছেন ${tk(x.sent)} · পেয়েছেন ${tk(x.got)}<br>ফল: ${balText(x.bal)}</p>${pay.length?'<div>'+pay.join('<br>')+'</div>':''}${todo.length?`<div class="mute">আপনার আনার কথা: ${todo.join(', ')}</div>`:''}`;
+}
+
+function setKind(){
+  const tr=$('kind').value==='transfer';
+  $('title').hidden=$('category').hidden=$('splitBox').hidden=tr;$('receiver').hidden=!tr;
+}
+function reset(){
+  editing=null;$('title').value='';$('amount').value='';$('kind').value='expense';setKind();splitChips(S.members.map(m=>m.id));
+  $('formTitle').textContent='খরচ যোগ করুন';$('cancel').hidden=true;
+}
+$('kind').onchange=setKind;
+$('cancel').onclick=reset;
+$('me').onchange=()=>{store.set('party_me',$('me').value);$('payer').value=$('me').value;renderMine(calc())};
+$('gateForm').onsubmit=e=>{e.preventDefault();code=$('codeIn').value.trim().toLowerCase();last='';load()};
+$('memberForm').onsubmit=async e=>{e.preventDefault();const v=$('memberName').value.trim();if(v&&await act('add_member',{p_name:v}))$('memberName').value=''};
+$('todoForm').onsubmit=async e=>{e.preventDefault();const v=$('todoTitle').value.trim();if(v&&await act('save_todo',{p_id:null,p_title:v,p_assignee:null,p_done:false}))$('todoTitle').value=''};
+$('entryForm').onsubmit=async e=>{
+  e.preventDefault();
+  const tr=$('kind').value==='transfer', payer=$('payer').value, to=$('receiver').value;
+  const split=tr?(to?[to]:[]):[...$('split').querySelectorAll('input:checked')].map(b=>b.value);
+  const title=tr?'টাকা দেওয়া':$('title').value.trim();
+  if(!payer)return toast('কে টাকা দিল, বেছে নিন');
+  if(tr&&(!to||to===payer))return toast('অন্য একজনকে বেছে নিন');
+  if(!title)return toast('কী কিনলেন, লিখুন');
+  if(!split.length)return toast('অন্তত একজনকে ভাগে রাখুন');
+  $('saveBtn').disabled=true;
+  if(await act('save_entry',{p_id:editing,p_kind:$('kind').value,p_payer:payer,p_title:title,p_category:tr?'অন্যান্য':$('category').value,p_amount:Number($('amount').value),p_split:split})){reset();toast('সেভ হয়েছে')}
+  $('saveBtn').disabled=false;
+};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const {act:a,id}=b.dataset;
+  if(a==='edit'){
+    const x=S.entries.find(v=>v.id===id);editing=id;
+    $('kind').value=x.kind;setKind();$('payer').value=x.payer;$('title').value=x.title;$('category').value=x.category;$('amount').value=x.amount;
+    if(x.kind==='transfer')$('receiver').value=x.split[0];else splitChips(x.split);
+    $('formTitle').textContent='এন্ট্রি সংশোধন';$('cancel').hidden=false;$('entryForm').scrollIntoView({behavior:'smooth',block:'center'});
+  }
+  if(a==='del'&&confirm('এই এন্ট্রি মুছবেন?'))act('delete_entry',{p_id:id});
+  if(a==='rmMember'&&confirm('এই সদস্যকে মুছবেন?'))act('remove_member',{p_id:id});
+  if(a==='rmTodo'&&confirm('ফর্দ থেকে মুছবেন?'))act('delete_todo',{p_id:id});
+});
+$('todos').addEventListener('change',e=>{
+  const id=e.target.dataset.todo||e.target.dataset.assign, d=S.todos.find(v=>v.id===id);if(!d)return;
+  const done=e.target.dataset.todo?e.target.checked:d.done, who=e.target.dataset.assign?(e.target.value||null):d.assignee;
+  act('save_todo',{p_id:id,p_title:d.title,p_assignee:who,p_done:done});
+});
+$('csv').onclick=()=>{
+  const q=v=>{let s=String(v);if(/^[=+\-@]/.test(s))s="'"+s;return `"${s.replace(/"/g,'""')}"`};
+  const rows=[['তারিখ','ধরন','কে দিল','আইটেম','ক্যাটাগরি','টাকা','ভাগ/প্রাপক'],...S.entries.map(e=>[e.created_at.slice(0,10),e.kind==='transfer'?'টাকা দেওয়া':'খরচ',name(e.payer),e.title,e.category,e.amount,e.split.map(name).join('; ')])];
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));a.download='party-hisab.csv';a.click();
+};
+load();
+setInterval(()=>{const f=document.activeElement;if(!$('app').hidden&&!document.hidden&&f?.tagName!=='SELECT')load()},8000);
+</script>
+</body>
+</html>
