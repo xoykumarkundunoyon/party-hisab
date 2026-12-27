@@ -25,6 +25,12 @@ form{display:grid;gap:8px}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1
 .item:first-child{border-top:0}.item>div{min-width:0;overflow-wrap:anywhere}.right{text-align:right;flex:none}
 .bar{height:8px;border-radius:5px;background:#10132a;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
 .done{text-decoration:line-through;color:var(--mute)}
+.menu{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));text-align:center}
+.menu div{background:#10132a;border:1px solid var(--line);border-radius:12px;padding:10px 4px}.menu i{display:block;font-size:30px;font-style:normal}
+.cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.card{background:#10132a;border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0;overflow-wrap:anywhere}
+.head{display:flex;gap:10px;align-items:center}.av{width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:19px;color:#14162b}
+.paid{font-size:24px;font-weight:800;color:var(--acc)}.line{display:flex;justify-content:space-between;gap:8px;border-top:1px dashed var(--line);padding:4px 0;font-size:14px}
 #msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--acc);color:#1b1200;padding:8px 16px;border-radius:20px;font-weight:600;max-width:92%}
 [hidden]{display:none!important}
 </style>
@@ -35,6 +41,8 @@ form{display:grid;gap:8px}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1
   <h1>🦆 ৩১ রাতের পার্টি হিসাব</h1>
   <div class="mute">ভাত · ভর্তা · হাঁস · ড্রিঙ্কস — কে কত দিল, সব এক জায়গায়</div>
 </header>
+
+<section id="state"><b id="stateText">⏳ হিসাব লোড হচ্ছে…</b><div class="mute" id="stateInfo">ধীর নেটে একটু সময় লাগতে পারে।</div><p><button type="button" id="retry" hidden>আবার চেষ্টা করুন</button></p></section>
 
 <section id="gate" hidden>
   <h2>পার্টি কোড দিন</h2>
@@ -48,6 +56,16 @@ form{display:grid;gap:8px}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1
     <section><span class="mute">গড়ে জনপ্রতি</span><b id="sAvg"></b></section>
     <section><span class="mute">কেনা আইটেম</span><b id="sItems"></b></section>
   </div>
+
+  <section>
+    <h2>🍽️ আজকের মেনু</h2>
+    <div class="menu"><div><i>🍚</i>ভাত</div><div><i>🦆</i>হাঁসের মাংস</div><div><i>🥔</i>আলু ভর্তা</div><div><i>🍆</i>বেগুন ভর্তা</div><div><i>🐟</i>শুঁটকি ভর্তা</div><div><i>🥣</i>ডাল ভর্তা</div><div><i>🥤</i>ড্রিঙ্কস</div></div>
+  </section>
+
+  <section>
+    <h2>👥 প্রত্যেকের হিসাব</h2>
+    <div id="cards" class="cards"></div>
+  </section>
 
   <section>
     <h2>আমার ড্যাশবোর্ড</h2>
@@ -116,25 +134,42 @@ const paisa=e=>Math.round(e.amount*100);
 function toast(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('msg').hidden=true,3000)}
 
 async function rpc(fn,args={}){
-  const r=await fetch(`${URL_}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({p_code:code,...args})});
-  const text=await r.text(), data=text?JSON.parse(text):null;
+  const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),30000);
+  let r,text;
+  try{
+  r=await fetch(`${URL_}/rest/v1/rpc/${fn}`,{signal:ctl.signal,method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({p_code:code,...args})});
+  text=await r.text();
+  }finally{clearTimeout(timer)}
+  const data=text?JSON.parse(text):null;
   if(!r.ok) throw new Error(data?.message||'ERROR');
   return data;
 }
 const errors={BAD_CODE:'কোড ঠিক নয়',MEMBER_IN_USE:'এই নামে হিসাব আছে, তাই মোছা যাবে না',NOT_FOUND:'এন্ট্রিটা আর নেই'};
 function fail(e){toast(errors[e.message]||(e.message.includes('members_name_key')?'এই নাম আগেই আছে':'সেভ/লোড হয়নি, আবার চেষ্টা করুন'))}
 
-async function load(){
+let busy=null;
+function load(){return busy||(busy=doLoad().finally(()=>busy=null))}
+async function doLoad(){
   if(!code) return showGate();
+  $('retry').hidden=true;
   try{
     const d=await rpc('get_state');
     store.set('party_code',code);
-    $('gate').hidden=true;$('app').hidden=false;
+    $('state').hidden=true;$('gate').hidden=true;$('app').hidden=false;
     const j=JSON.stringify(d);
-    if(j!==last){last=j;S=d;render()}
-  }catch(e){if(e.message==='BAD_CODE'){showGate();if(code)fail(e)}else fail(e)}
+    if(j!==last){S=d;render();last=j}
+  }catch(e){
+    if(e.message==='BAD_CODE'){showGate();return fail(e)}
+    if(!$('app').hidden)return fail(e);
+    showError(e);
+  }
 }
-function showGate(){$('gate').hidden=false;$('app').hidden=true}
+function showError(e){
+  $('state').hidden=false;$('retry').hidden=false;
+  $('stateText').textContent='⚠️ হিসাব লোড হয়নি';
+  $('stateInfo').textContent='ইন্টারনেট দেখুন বা অন্য নেট (Wi-Fi/মোবাইল ডেটা) দিয়ে চেষ্টা করুন। এই পেজ নিজে থেকেও আবার চেষ্টা করবে। ['+e.name+': '+e.message+']';
+}
+function showGate(){$('state').hidden=true;$('gate').hidden=false;$('app').hidden=true}
 async function act(fn,args){try{await rpc(fn,args);await load();return true}catch(e){fail(e);return false}}
 
 // all money in integer paisa; leftover paisa goes to the first people in the split
@@ -183,6 +218,10 @@ function render(){
   splitChips();renderMine(t);
 
   $('people').innerHTML=S.members.map(m=>`<div class="item"><div><b>${esc(m.name)}</b><div class="mute">খরচ করেছে ${tk(t[m.id].paid)} · ভাগে পড়ে ${tk(t[m.id].share)}</div></div><div class="right">${balText(t[m.id].bal)}<br><button class="small" data-act="rmMember" data-id="${m.id}">মুছুন</button></div></div>`).join('')||empty('আগে সবার নাম যোগ করুন।');
+  const colors=['#ffb347','#4ade80','#60a5fa','#f472b6','#c084fc','#2dd4bf','#facc15','#fb7185'];
+  $('cards').innerHTML=S.members.map((m,i)=>{
+    const x=t[m.id], mine=ex.filter(e=>e.payer===m.id);
+    return `<div class="card"><div class="head"><span class="av" style="background:${colors[i%colors.length]}">${esc([...m.name][0])}</span><div><b>${esc(m.name)}</b><br>${balText(x.bal)}</div></div><div class="paid">${tk(x.paid)}</div><div class="mute">খরচ করেছে · ভাগে পড়ে ${tk(x.share)}</div>${mine.map(e=>`<div class="line"><span>${esc(e.title)}</span><b>${tk(paisa(e))}</b></div>`).join('')||'<div class="line mute">এখনো কিছু কেনেনি</div>'}</div>`}).join('')||empty('সদস্য যোগ হলে এখানে প্রত্যেকের আলাদা কার্ড আসবে।');
   const st=settlements(t);
   $('settle').innerHTML=st.map(s=>`<div class="item"><div>${esc(name(s.from))} → ${esc(name(s.to))}</div><b class="right">${tk(s.amt)}</b></div>`).join('')||empty('এখন কারও কাছে কারও পাওনা নেই।');
   const c={};ex.forEach(e=>c[e.category]=(c[e.category]||0)+paisa(e));
@@ -254,8 +293,9 @@ $('csv').onclick=()=>{
   const rows=[['তারিখ','ধরন','কে দিল','আইটেম','ক্যাটাগরি','টাকা','ভাগ/প্রাপক'],...S.entries.map(e=>[e.created_at.slice(0,10),e.kind==='transfer'?'টাকা দেওয়া':'খরচ',name(e.payer),e.title,e.category,e.amount,e.split.map(name).join('; ')])];
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));a.download='party-hisab.csv';a.click();
 };
+$('retry').onclick=()=>{$('stateText').textContent='⏳ হিসাব লোড হচ্ছে…';$('stateInfo').textContent='';load()};
 load();
-setInterval(()=>{const f=document.activeElement;if(!$('app').hidden&&!document.hidden&&f?.tagName!=='SELECT')load()},8000);
+setInterval(()=>{const f=document.activeElement;if(code&&$('gate').hidden&&!document.hidden&&f?.tagName!=='SELECT')load()},8000);
 </script>
 </body>
 </html>
